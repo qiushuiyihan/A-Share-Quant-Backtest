@@ -7,7 +7,7 @@ import sys
 import os
 from threading import Thread
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from flask import Blueprint, jsonify, request
 from .tasks import _tasks, _lock, run_backtest_task

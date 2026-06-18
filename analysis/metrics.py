@@ -109,8 +109,10 @@ class MetricsCalculator:
         """夏普比率"""
         if len(daily_returns) < 2:
             return 0.0
+        if daily_returns.std() < 1e-10:  # 净值曲线近乎平坦
+            return 0.0
         excess = daily_returns - risk_free_rate / MetricsCalculator.TRADING_DAYS_PER_YEAR
-        if excess.std() == 0:
+        if excess.std() < 1e-10:
             return 0.0
         return float(excess.mean() / excess.std() * np.sqrt(MetricsCalculator.TRADING_DAYS_PER_YEAR))
 
@@ -119,10 +121,12 @@ class MetricsCalculator:
         """索提诺比率 (使用下行标准差)"""
         if len(daily_returns) < 2:
             return 0.0
+        if daily_returns.std() < 1e-10:
+            return 0.0
         rf_daily = risk_free_rate / MetricsCalculator.TRADING_DAYS_PER_YEAR
         excess = daily_returns - rf_daily
         downside = excess[excess < 0]
-        if len(downside) == 0 or downside.std() == 0:
+        if len(downside) == 0 or downside.std() < 1e-10:
             return 0.0
         return float(excess.mean() / downside.std() * np.sqrt(MetricsCalculator.TRADING_DAYS_PER_YEAR))
 
@@ -178,8 +182,12 @@ class MetricsCalculator:
             if s.symbol in buy_map and buy_map[s.symbol]:
                 # FIFO: 匹配最早的买单
                 b = buy_map[s.symbol].pop(0)
-                pnl_pct = (s.price - s.commission - s.stamp_tax - b.price - b.commission) / b.price
-                trade_returns.append(pnl_pct)
+                # 按总金额计算：买入总成本 vs 卖出净收入
+                buy_cost = b.price * b.quantity + b.commission + b.transfer_fee
+                sell_proceeds = s.price * s.quantity - s.commission - s.stamp_tax - s.transfer_fee
+                if buy_cost > 0:
+                    pnl_pct = (sell_proceeds - buy_cost) / buy_cost
+                    trade_returns.append(pnl_pct)
 
         if not trade_returns:
             wins = []

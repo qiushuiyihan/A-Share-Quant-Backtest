@@ -208,6 +208,11 @@ input[type="range"] { accent-color: var(--accent); }
             </div>
           </div>
 
+          <div class="mb-3">
+            <label class="form-label">股票代码 <small style="color:var(--muted);font-weight:400">(逗号分隔，留空=默认池)</small></label>
+            <input type="text" class="form-control" id="symbolsInput" placeholder="例: 600519 或 000001,600519" autocomplete="off">
+          </div>
+
           <div class="row g-2 mb-3">
             <div class="col-6">
               <label class="form-label">开始日期</label>
@@ -391,9 +396,13 @@ async function runBacktest() {
     strategyParams.qty_per_grid = parseInt(document.getElementById('gridQty').value);
   }
 
+  const symbolsRaw = document.getElementById('symbolsInput').value.trim();
+  const symbols = symbolsRaw ? symbolsRaw.split(/[,，\s]+/).filter(s => s) : [];
+
   const params = {
     strategy: strategy,
     strategy_params: strategyParams,
+    symbols: symbols,
     start_date: document.getElementById('startDate').value,
     end_date: document.getElementById('endDate').value,
     initial_cash: parseFloat(document.getElementById('initialCash').value),
@@ -467,9 +476,9 @@ async function loadResults(taskId) {
     renderEquityChart(data.equity_curve);
     renderDrawdownChart(data.drawdown);
     renderMonthlyChart(data.monthly_returns);
-    renderMetrics(data.metrics);
+    renderMetrics(data.metrics, data.fees);
     renderTrades(data.trades);
-    document.getElementById('logBox').textContent = data.metrics ? JSON.stringify(data.metrics, null, 2) : '';
+    document.getElementById('logBox').textContent = data.summary || '';
 
     // Resize charts after a short delay (for tab rendering)
     setTimeout(() => {
@@ -576,8 +585,9 @@ function renderMonthlyChart(data) {
   Plotly.newPlot('chartMonthly', [trace], layout, { responsive: true, displayModeBar: false });
 }
 
-function renderMetrics(metrics) {
+function renderMetrics(metrics, fees) {
   if (!metrics) return;
+  const totalFees = fees ? fees.total : 0;
   const items = [
     { label: '总收益率', value: (metrics.total_return * 100).toFixed(2) + '%', cls: metrics.total_return >= 0 ? 'metric-green' : 'metric-red' },
     { label: '年化收益', value: (metrics.annualized_return * 100).toFixed(2) + '%', cls: metrics.annualized_return >= 0 ? 'metric-green' : 'metric-red' },
@@ -589,7 +599,7 @@ function renderMetrics(metrics) {
     { label: 'Beta', value: metrics.beta?.toFixed(3) || '0', cls: 'metric-blue' },
     { label: '总交易', value: metrics.total_trades || 0, cls: 'metric-blue' },
     { label: '年化波动', value: (metrics.annualized_volatility * 100).toFixed(2) + '%', cls: 'metric-gold' },
-    { label: '总费用', value: 'CNY' + ((metrics.win_rate || 0) > 0 ? '' : ''), cls: 'metric-blue' },
+    { label: '总费用', value: 'CNY ' + totalFees.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}), cls: 'metric-blue' },
   ];
 
   // Get actual fees from the config

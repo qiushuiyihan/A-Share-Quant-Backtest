@@ -56,7 +56,7 @@ class LocalDataSource(DataSource):
     }
 
     def __init__(self, seed: int = 42):
-        self._rng = np.random.RandomState(seed)
+        self.seed = seed
 
     def _generate_trade_dates(self, start_date: str, end_date: str) -> pd.DatetimeIndex:
         """生成交易日序列（排除周末）"""
@@ -80,9 +80,9 @@ class LocalDataSource(DataSource):
             return pd.DataFrame()
 
         # 每只股票有不同的特征
-        # 使用 symbol hash 确保同一只股票每次生成的数据一致
-        stock_seed = sum(ord(c) for c in symbol)
-        rng = np.random.RandomState(self._rng.randint(10000) + stock_seed)
+        # 使用 symbol hash + 构造种子确保每只股票每次生成的数据完全一致
+        stock_seed = self.seed + sum(ord(c) for c in symbol)
+        rng = np.random.default_rng(stock_seed)
 
         # 年化参数
         annual_return = rng.uniform(-0.05, 0.30)     # 年化收益 -5%~30%
@@ -101,9 +101,9 @@ class LocalDataSource(DataSource):
             returns[i] = daily_mu + local_sigma * t_noise
 
         # 叠加 1-2 个趋势转折点
-        num_regimes = rng.randint(1, 3)
+        num_regimes = rng.integers(1, 3)
         for _ in range(num_regimes):
-            change_point = rng.randint(n // 4, 3 * n // 4)
+            change_point = rng.integers(n // 4, 3 * n // 4)
             shift = rng.uniform(-0.0005, 0.001)
             returns[change_point:] += shift
 
@@ -185,7 +185,7 @@ class LocalDataSource(DataSource):
                 "601166": 20, "601668": 6, "601888": 80, "603259": 50,
                 "603288": 40, "688981": 50,
             }
-            start_price = base_prices.get(symbol, self._rng.uniform(5, 100))
+            start_price = base_prices.get(symbol, 5 + (sum(ord(c) for c in symbol) % 95))
 
             df = self._generate_stock_prices(symbol, name, start_price, dates)
             frames.append(df)
@@ -228,7 +228,7 @@ class LocalDataSource(DataSource):
         if len(dates) == 0:
             raise ValueError(f"无交易日: {start_date} ~ {end_date}")
 
-        rng = np.random.RandomState(999)  # 固定种子确保可复现
+        rng = np.random.default_rng(999)  # 固定种子确保可复现
         n = len(dates)
 
         # 指数参数: 低波动、正漂移
@@ -237,7 +237,7 @@ class LocalDataSource(DataSource):
         daily_mu = annual_return / 252
         daily_sigma = annual_vol / np.sqrt(252)
 
-        returns = daily_mu + daily_sigma * rng.randn(n)
+        returns = daily_mu + daily_sigma * rng.standard_normal(n)
         returns = np.clip(returns, -0.08, 0.08)
 
         start_price = 3500  # 沪深300大约在这个范围

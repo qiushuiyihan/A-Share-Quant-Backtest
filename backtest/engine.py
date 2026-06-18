@@ -213,11 +213,11 @@ class BacktestEngine:
         # ── 阶段2: 获取交易日列表 ──
         trade_dates = benchmark_data.index.tolist()
 
-        # ── 阶段3: 策略初始化 ──
+        # ── 阶段3: 策略初始化 + 收集股票池 ──
         print("[2/6] 初始化策略...")
         if symbols is None:
-            # 从策略获取股票池或使用默认股票池
-            symbols = self._get_default_symbols()
+            # 从策略的 universe 收集股票池，策略可自定义股票池
+            symbols = self._collect_strategy_symbols() or self._get_default_symbols()
 
         # 获取行情数据
         print(f"[3/6] 获取行情数据 ({len(symbols)} 只股票)...")
@@ -529,6 +529,15 @@ class BacktestEngine:
 
         return result
 
+    def _collect_strategy_symbols(self) -> List[str]:
+        """从所有策略的 universe 属性收集股票池"""
+        collected = set()
+        for s in self.strategies:
+            universe = getattr(s, "universe", None)
+            if universe:
+                collected.update(universe)
+        return sorted(collected) if collected else []
+
     def _get_default_symbols(self) -> List[str]:
         """获取默认股票池"""
         try:
@@ -610,6 +619,7 @@ class BacktestEngine:
                 "slippage_rate": self.config.slippage_rate,
                 "total_commission": self.cash_manager.total_commission,
                 "total_stamp_tax": self.cash_manager.total_stamp_tax,
+                "total_transfer_fee": self.cash_manager.total_transfer_fee,
                 "total_fees": self.cash_manager.total_fees,
                 "strategy_count": len(self.strategies),
                 "symbol_count": len(self.portfolio.positions),

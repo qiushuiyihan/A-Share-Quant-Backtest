@@ -7,7 +7,7 @@ import os
 import threading
 from datetime import datetime
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 # 全局任务存储
 _tasks = {}
@@ -35,6 +35,15 @@ def run_backtest_task(task_id: str, params: dict):
         from quant_a_share.data.manager import DataManager
         dm = DataManager(source=source)
 
+        # 自定义股票池 (支持单股回测)
+        symbols_raw = params.get('symbols', '')
+        if isinstance(symbols_raw, list):
+            custom_symbols = [s.strip() for s in symbols_raw if s.strip()]
+        elif isinstance(symbols_raw, str) and symbols_raw.strip():
+            custom_symbols = [s.strip() for s in symbols_raw.replace('，', ',').split(',') if s.strip()]
+        else:
+            custom_symbols = []
+
         # 创建策略
         from quant_a_share.strategies import MACrossoverStrategy, RSIStrategy, GridTradingStrategy
         strategy_type = params.get('strategy', 'ma')
@@ -43,21 +52,24 @@ def run_backtest_task(task_id: str, params: dict):
             strategy = MACrossoverStrategy(
                 short_window=strategy_params.get('short', 5),
                 long_window=strategy_params.get('long', 20),
+                universe=custom_symbols or None,
             )
         elif strategy_type == 'rsi':
             strategy = RSIStrategy(
                 period=strategy_params.get('period', 14),
                 oversold=strategy_params.get('oversold', 30),
                 overbought=strategy_params.get('overbought', 70),
+                universe=custom_symbols or None,
             )
         elif strategy_type == 'grid':
             strategy = GridTradingStrategy(
                 grid_layers=strategy_params.get('layers', 10),
                 range_pct=strategy_params.get('range_pct', 0.15),
                 qty_per_grid=strategy_params.get('qty_per_grid', 500),
+                universe=custom_symbols or None,
             )
         else:
-            strategy = MACrossoverStrategy()
+            strategy = MACrossoverStrategy(universe=custom_symbols or None)
 
         # 创建引擎
         from quant_a_share.backtest.engine import BacktestEngine
@@ -67,6 +79,7 @@ def run_backtest_task(task_id: str, params: dict):
         initial_cash = params.get('initial_cash', 1000000)
         engine = BacktestEngine(data_manager=dm, initial_cash=initial_cash)
         engine.add_strategy(strategy)
+        engine.config.enable_progress_bar = False  # Web 模式静默
 
         risk_params = params.get('risk', {})
         engine.set_risk_manager(RiskManager(RiskConfig(
@@ -78,10 +91,18 @@ def run_backtest_task(task_id: str, params: dict):
 
         _tasks[task_id]['progress'] = 10
 
-        # 执行回测
+        # 执行回测 (静默模式)
+        import io
         start_date = params.get('start_date', '2024-01-01')
         end_date = params.get('end_date', '2025-12-31')
-        result = engine.run(start_date=start_date, end_date=end_date)
+
+        old_stdout = sys.stdout
+        sys.stdout = io.StringIO()
+        try:
+            result = engine.run(start_date=start_date, end_date=end_date)
+        finally:
+            captured_output = sys.stdout.getvalue()
+            sys.stdout = old_stdout
 
         _tasks[task_id]['progress'] = 95
 
@@ -131,10 +152,17 @@ def run_backtest_task(task_id: str, params: dict):
             'monthly_returns': monthly_data,
             'trades': trades_data,
             'metrics': result.metrics,
+            'summary': result.summary(),
+            'fees': {
+                'commission': result.config.get('total_commission', 0),
+                'stamp_tax': result.config.get('total_stamp_tax', 0),
+                'transfer_fee': result.config.get('total_transfer_fee', 0),
+                'total': result.config.get('total_fees', 0),
+            },
         }
         _tasks[task_id]['status'] = 'completed'
         _tasks[task_id]['progress'] = 100
-        _tasks[task_id]['log'] = result.summary()
+        _tasks[task_id]['log'] = captured_output + '\n' + result.summary()
 
     except Exception as e:
         import traceback
