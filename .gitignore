@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# 数据缓存
+~/.quant_a_share/
+*.parquet
+*.csv
+!requirements.txt
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Jupyter
+.ipynb_checkpoints/
+
+# 环境
+.env
+venv/
+.venv/
+
+# 输出
+*.png
+*.jpg
+output/
