@@ -95,10 +95,12 @@ def main():
 
     # 选择数据源
     if args.online:
-        print("[数据] 使用 AKShare 在线真实数据...")
-        source = AKShareDataSource()
+        print("[数据] 使用 Baostock 在线真实A股数据...")
+        from quant_a_share.data import BaostockDataSource
+        source = BaostockDataSource()
     else:
         print("[数据] 使用本地模拟数据...")
+        from quant_a_share.data import LocalDataSource
         source = LocalDataSource(seed=42)
 
     print(f"\n{'='*60}")

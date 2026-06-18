@@ -24,9 +24,9 @@ def run_backtest_task(task_id: str, params: dict):
         # 选择数据源
         use_online = params.get('use_online', False)
         if use_online:
-            from quant_a_share.data.ak_source import AKShareDataSource
-            source = AKShareDataSource()
-            _tasks[task_id]['log'] = '使用 AKShare 在线真实数据...'
+            from quant_a_share.data.baostock_source import BaostockDataSource
+            source = BaostockDataSource()
+            _tasks[task_id]['log'] = '使用 Baostock 在线真实A股数据...'
         else:
             from quant_a_share.data.local_source import LocalDataSource
             source = LocalDataSource(seed=42)
