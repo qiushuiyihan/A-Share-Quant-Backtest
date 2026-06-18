@@ -1,5 +1,6 @@
 from .base import DataSource
 from .ak_source import AKShareDataSource
+from .local_source import LocalDataSource
 from .manager import DataManager
 
-__all__ = ["DataSource", "AKShareDataSource", "DataManager"]
+__all__ = ["DataSource", "AKShareDataSource", "LocalDataSource", "DataManager"]

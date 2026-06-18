@@ -2,17 +2,22 @@
 A股量化回测系统 - 主入口
 
 用法:
-    python main.py                          # 运行默认策略 (均线交叉)
-    python main.py --strategy rsi           # 运行RSI策略
-    python main.py --strategy grid          # 运行网格交易策略
-    python main.py --strategy ma --start 2023-01-01 --end 2024-12-31
+    python main.py                          # 本地模拟数据, 均线交叉策略
+    python main.py --strategy rsi           # RSI策略
+    python main.py --strategy grid          # 网格交易策略
+    python main.py --online                 # 使用AKShare在线真实数据
+    python main.py -s 2023-01-01 -e 2024-12-31
 """
 
 import argparse
 import sys
 import os
+import io
 
-# Ensure package is importable
+# 修复 Windows GBK 编码问题
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+
+# 确保包可导入
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from quant_a_share import (
@@ -21,6 +26,7 @@ from quant_a_share import (
     RiskConfig,
     RiskManager,
 )
+from quant_a_share.data import LocalDataSource, AKShareDataSource
 from quant_a_share.strategies import (
     MACrossoverStrategy,
     RSIStrategy,
@@ -41,10 +47,11 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例:
-  python main.py                                    # 默认均线交叉策略
+  python main.py                                    # 本地模拟数据 + 均线交叉策略
   python main.py --strategy rsi                     # RSI策略
   python main.py --strategy grid --cash 500000      # 网格交易, 50万初始资金
   python main.py -s 2023-01-01 -e 2024-12-31       # 指定回测区间
+  python main.py --online                           # 在线真实数据 (需要网络)
         """,
     )
     parser.add_argument(
@@ -70,6 +77,11 @@ def main():
         help="初始资金 (默认: 1,000,000)",
     )
     parser.add_argument(
+        "--online",
+        action="store_true",
+        help="使用AKShare在线真实数据 (默认: 本地模拟数据)",
+    )
+    parser.add_argument(
         "--no-plot",
         action="store_true",
         help="不显示图表",
@@ -81,15 +93,23 @@ def main():
     name, factory = STRATEGIES[args.strategy]
     strategy = factory()
 
+    # 选择数据源
+    if args.online:
+        print("[数据] 使用 AKShare 在线真实数据...")
+        source = AKShareDataSource()
+    else:
+        print("[数据] 使用本地模拟数据...")
+        source = LocalDataSource(seed=42)
+
     print(f"\n{'='*60}")
     print(f"  A股量化回测系统 v1.0")
     print(f"  策略: {name}")
     print(f"  区间: {args.start} ~ {args.end}")
-    print(f"  资金: ¥{args.cash:,.0f}")
+    print(f"  资金: CNY{args.cash:,.0f}")
     print(f"{'='*60}\n")
 
     # 数据管理器
-    dm = DataManager()
+    dm = DataManager(source=source)
 
     # 引擎
     engine = BacktestEngine(

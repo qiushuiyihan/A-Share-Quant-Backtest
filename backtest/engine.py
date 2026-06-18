@@ -59,8 +59,8 @@ class BacktestResult:
             "=" * 60,
             "",
             f"  回测区间: {self.config.get('start_date', 'N/A')} ~ {self.config.get('end_date', 'N/A')}",
-            f"  初始资金: ¥{self.config.get('initial_cash', 0):,.0f}",
-            f"  最终资金: ¥{self.equity_curve.iloc[-1]:,.2f}" if len(self.equity_curve) > 0 else "",
+            f"  初始资金: CNY{self.config.get('initial_cash', 0):,.0f}",
+            f"  最终资金: CNY{self.equity_curve.iloc[-1]:,.2f}" if len(self.equity_curve) > 0 else "",
             f"  总收益率: {m.get('total_return', 0)*100:.2f}%",
             f"  年化收益: {m.get('annualized_return', 0)*100:.2f}%",
             f"  基准年化: {m.get('benchmark_annualized', 0)*100:.2f}%",
@@ -84,9 +84,9 @@ class BacktestResult:
             f"  信息比率: {m.get('information_ratio', 0):.3f}",
             "",
             "  ── 交易费用 ──",
-            f"  总佣金: ¥{self.config.get('total_commission', 0):,.2f}",
-            f"  总印花税: ¥{self.config.get('total_stamp_tax', 0):,.2f}",
-            f"  总费用: ¥{self.config.get('total_fees', 0):,.2f}",
+            f"  总佣金: CNY{self.config.get('total_commission', 0):,.2f}",
+            f"  总印花税: CNY{self.config.get('total_stamp_tax', 0):,.2f}",
+            f"  总费用: CNY{self.config.get('total_fees', 0):,.2f}",
             "=" * 60,
         ]
         return "\n".join(lines)
@@ -159,6 +159,7 @@ class BacktestEngine:
 
         # 状态
         self.portfolio = Portfolio(initial_cash)
+        self.portfolio.cash_manager = self.cash_manager  # 关联资金管理器
         self._benchmark_data: Optional[pd.DataFrame] = None
 
     def add_strategy(self, strategy: BaseStrategy) -> "BacktestEngine":
@@ -196,7 +197,7 @@ class BacktestEngine:
         print(f"\n{'='*60}")
         print(f"  A股量化回测系统 v1.0")
         print(f"  回测区间: {start_date} ~ {end_date}")
-        print(f"  初始资金: ¥{self.config.initial_cash:,.0f}")
+        print(f"  初始资金: CNY{self.config.initial_cash:,.0f}")
         print(f"  已加载策略: {len(self.strategies)} 个")
         print(f"{'='*60}\n")
 

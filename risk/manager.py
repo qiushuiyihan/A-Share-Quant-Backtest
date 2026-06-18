@@ -56,7 +56,8 @@ class RiskManager:
         # 检查最低现金保留
         if signal.action == "buy":
             min_cash = portfolio.initial_cash * self.config.min_cash_reserve
-            if portfolio.cash_manager.cash - min_cash < 0:
+            cm = getattr(portfolio, 'cash_manager', None)
+            if cm is not None and cm.cash - min_cash < 0:
                 return False, "现金储备不足"
 
         return True, ""
